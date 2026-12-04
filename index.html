@@ -284,7 +284,7 @@ footer .version{margin-top:6px;font-size:12px;opacity:.75}
     <div class="resultat vide" id="resultat" aria-live="polite">Fais tes choix, puis appuie sur <b>Tester la détection</b>.</div>
   </section>
 </main>
-<footer>Données tirées des fiches 1 à 9 des capteurs industriels. Les portées sont des valeurs typiques : vérifie toujours la fiche technique du fabricant.<div class="version">Version <span id="num-version">1.2</span> · 4 décembre 2026</div></footer>
+<footer>Données tirées des fiches 1 à 9 des capteurs industriels. Les portées sont des valeurs typiques : vérifie toujours la fiche technique du fabricant.<div class="version">Version <span id="num-version">1.3</span> · 4 décembre 2026</div></footer>
 
 <div class="voile" id="voile" role="dialog" aria-modal="true">
   <div class="fenetre"><button class="fermer" id="fermer">✕ Fermer</button><div id="contenu-voile"></div></div>
@@ -374,6 +374,27 @@ function icone(id) {
   return `<svg viewBox="0 0 150 70">${DEFS}<g transform="translate(${tx},30) scale(${sc})">${dessinCapteur(id, false)}</g>${extra}</svg>`;
 }
 
+// Vérin pneumatique vu en coupe (piston aimanté ou non), et porte de plastique avec aimant caché
+const VERINS = ["aimant", "verin_sans"];
+function verinSVG(x0, Y, aimante) {
+  const px = x0 + 64;
+  let t = `<rect x="${x0}" y="${Y - 26}" width="210" height="52" rx="4" fill="url(#metal)" stroke="#4d5661"/>`;
+  t += `<rect x="${x0 + 14}" y="${Y - 18}" width="182" height="36" fill="#26313d" opacity=".85"/>`;
+  t += `<rect x="${x0}" y="${Y - 30}" width="14" height="60" rx="2" fill="#2d6fd6" stroke="#123"/><rect x="${x0 + 196}" y="${Y - 30}" width="14" height="60" rx="2" fill="#2d6fd6" stroke="#123"/>`;
+  t += `<rect x="${px + 22}" y="${Y - 5}" width="${210 - px + x0 + 70}" height="10" fill="#d9dee3" stroke="#6d7781"/>`;
+  t += `<rect x="${px}" y="${Y - 18}" width="24" height="36" fill="#8b96a2" stroke="#3d4650"/>`;
+  if (aimante) t += `<rect x="${px + 6}" y="${Y - 18}" width="6" height="36" fill="#d63031"/><rect x="${px + 12}" y="${Y - 18}" width="6" height="36" fill="#1f5fbf"/>`;
+  t += `<text x="${px + 12}" y="${Y + 46}" fill="#9fb3c8" font-size="12" text-anchor="middle">${aimante ? "piston aimanté" : "piston SANS aimant"}</text>`;
+  t += `<text x="${x0 + 168}" y="${Y - 34}" fill="#9fb3c8" font-size="12" text-anchor="middle">rainure du vérin</text>`;
+  return t;
+}
+function porteSVG(x0, Y) {
+  return `<rect x="${x0}" y="${Y - 70}" width="46" height="110" rx="4" fill="#cfe3f5" opacity=".55" stroke="#9fb3c8"/>
+  <rect x="${x0 + 4}" y="${Y - 14}" width="12" height="14" fill="#d63031"/><rect x="${x0 + 4}" y="${Y}" width="12" height="14" fill="#1f5fbf"/>
+  <text x="${x0 + 23}" y="${Y + 58}" fill="#9fb3c8" font-size="12" text-anchor="middle">porte de plastique</text>
+  <text x="${x0 + 23}" y="${Y - 76}" fill="#9fb3c8" font-size="12" text-anchor="middle">aimant caché</text>`;
+}
+
 /* Scène du banc d'essai */
 function scene(verdict) {
   const s = { mat: etat.mat, dist: etat.dist, env: etat.env };
@@ -394,14 +415,24 @@ function scene(verdict) {
   if (s.env === "vapeur") for (let i = 0; i < 6; i++) g += `<ellipse cx="${90 + i * 95}" cy="${60 + (i % 2) * 40}" rx="70" ry="22" fill="#fff" opacity=".09"/>`;
 
   // Halo et objet
-  if (verdict) g += `<circle class="apparait" cx="${OBJ}" cy="${Y}" r="54" fill="${coul}" opacity=".16" stroke="${coul}" stroke-width="3"/>`;
-  g += `<g class="${verdict === "rouge" ? "secoue" : ""}"><text x="${OBJ}" y="${Y + 25}" text-anchor="middle" font-size="72">${objet}</text></g>`;
+  const estVerin = VERINS.includes(s.mat);
+  const haloX = estVerin ? OBJ + 42 : OBJ;
+  if (verdict) g += `<circle class="apparait" cx="${haloX}" cy="${Y}" r="54" fill="${coul}" opacity=".16" stroke="${coul}" stroke-width="3"/>`;
+  const dessinObjet = estVerin ? verinSVG(OBJ - 34, Y, s.mat === "aimant")
+    : s.mat === "aimant_cache" ? porteSVG(OBJ - 34, Y)
+    : `<text x="${OBJ}" y="${Y + 25}" text-anchor="middle" font-size="72">${objet}</text>`;
+  g += `<g class="${verdict === "rouge" ? "secoue" : ""}">${dessinObjet}</g>`;
 
   const bord = OBJ - 36;
   if (id) {
     const fil = actif ? coul : "#ff4d4d";
     const op = verdict ? (actif ? 1 : .55) : .35;
-    if (id === "barrage") {
+    if ((id === "reed" || id === "hall") && estVerin) {
+      // Capteur magnétique glissé dans la rainure, au-dessus du piston
+      const sx = OBJ + 70, sy = Y - 35;
+      if (verdict) for (let i = 1; i <= 2; i++) g += `<path class="onde" style="animation-delay:${i * .2}s" d="M${sx - 40} ${sy + 6 + i * 7} Q${sx - 28} ${sy + 12 + i * 7} ${sx - 16} ${sy + 6 + i * 7}" stroke="${actif ? coul : "#ff5252"}" stroke-width="2.5" fill="none"/>`;
+      g += `<g transform="translate(${sx},${sy})">${dessinCapteur(id, actif, blink)}</g>`;
+    } else if (id === "barrage") {
       const RX = 470;
       const fin = actif ? bord : RX;
       g += `<line class="faisceau" x1="${FACE}" y1="${Y}" x2="${fin}" y2="${Y}" stroke="#ff3b3b" stroke-width="4" opacity="${op}"/>`;
@@ -496,7 +527,7 @@ function rendreChoix() {
 function rendreCapteurs() {
   const cc = $("#choix-cap"); cc.innerHTML = "";
   CAPTEURS.forEach(c => {
-    const b = bouton("cap", `${icone(c.id)}${c.nom}`, etat.cap === c.id, () => { etat.cap = c.id; changer(); });
+    const b = bouton("cap", `${icone(c.id)}${c.nom}${c.sous ? `<small style="display:block;font-weight:500;font-size:12px;color:var(--muted)">${c.sous}</small>` : ""}`, etat.cap === c.id, () => { etat.cap = c.id; changer(); });
     b.title = c.resume;
     const f = document.createElement("span");
     f.className = "fiche"; f.textContent = "Fiche " + c.fiche; f.setAttribute("role", "button"); f.tabIndex = 0;
