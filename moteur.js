@@ -39,22 +39,29 @@ const MATERIAUX = [
   { id: "verre", label: "Verre transparent", emoji: "🍾" },
   { id: "liquide", label: "Eau dans un réservoir", emoji: "💧" },
   { id: "granules", label: "Granules (trémie)", emoji: "🫘" },
-  { id: "aimant", label: "Piston aimanté (vérin)", emoji: "🧲" },
+  { id: "aimant", label: "Vérin à piston aimanté", emoji: "🧲" },
+  { id: "verin_sans", label: "Vérin SANS aimant", emoji: "🚫" },
+  { id: "aimant_cache", label: "Aimant caché (porte, couvercle)", emoji: "🚪" },
   { id: "mousse", label: "Mousse, tissu", emoji: "🧽" },
   { id: "papier", label: "Feuille ou objet très léger", emoji: "📄" },
 ];
 
 const NON_METAL = "Le champ électromagnétique réagit seulement aux métaux : ce matériau est invisible pour lui.";
 const VERIN = "Le piston est caché dans le tube du vérin : ce capteur ne peut pas voir sa position.";
+const SANS_AIMANT = "Le piston de ce vérin n'a pas d'aimant : il n'y a aucun champ magnétique à détecter. C'est le piège classique : il faut commander le vérin avec piston aimanté.";
+const CACHE_OPTIQUE = "L'aimant est caché dans la porte : le capteur voit la porte, pas l'aimant. Une main, une boîte ou un reflet peut le tromper. Un capteur magnétique réagit seulement à l'aimant.";
+const CACHE_NON_METAL = "L'aimant est enfermé dans une porte de plastique : le capteur ne voit que du plastique, aucun métal.";
 
 // Les deux capteurs magnétiques (fiche 7) détectent la même chose : seul un aimant les active.
 const AIMANT_SEUL = {
   mat: {
     aimant: ["oui"],
+    aimant_cache: ["oui"],
+    verin_sans: ["non", SANS_AIMANT],
     acier: ["non", "Il réagit seulement à un aimant : une pièce d'acier ordinaire ne suffit pas."],
   },
   defautMat: "Il réagit seulement à un aimant : ce matériau ne crée aucun champ magnétique.",
-  bonus: { aimant: [-1, "il détecte le piston à travers le tube, sans pièce ajoutée"] },
+  bonus: { aimant: [-1, "il détecte le piston à travers le tube, sans pièce ajoutée"], aimant_cache: [-1, "il voit l'aimant à travers le plastique et ne réagit à rien d'autre"] },
 };
 
 const CAPTEURS = [
@@ -70,6 +77,8 @@ const CAPTEURS = [
       liquide: ["non", "L'eau n'est pas un métal : l'inductif ne la voit pas, encore moins à travers une paroi de plastique."],
       granules: ["non", NON_METAL],
       aimant: ["non", VERIN + " Un aimant seul n'est pas détecté par un inductif."],
+      verin_sans: ["non", VERIN],
+      aimant_cache: ["non", CACHE_NON_METAL],
       mousse: ["non", NON_METAL], papier: ["non", NON_METAL],
     },
     facteur: { alu: [0.4, "l'aluminium et le cuivre sont détectés 2 à 3 fois moins loin que l'acier"] },
@@ -82,6 +91,8 @@ const CAPTEURS = [
       acier: ["oui"], alu: ["oui"], bois: ["oui"], carton: ["oui"], plastique: ["oui"], noir: ["oui"],
       verre: ["oui"], liquide: ["oui"], granules: ["oui"],
       aimant: ["non", "Il détecterait le tube du vérin en permanence, peu importe où est le piston."],
+      verin_sans: ["non", "Il détecterait le tube du vérin en permanence, peu importe où est le piston."],
+      aimant_cache: ["att", "Il voit la porte de plastique, mais aussi une main ou de la saleté : facile à tromper. Le capteur magnétique réagit seulement à l'aimant."],
       mousse: ["att", "La mousse est surtout de l'air : signal très faible, réglage de sensibilité délicat."],
       papier: ["att", "Un objet aussi mince et léger donne un signal très faible : détection peu fiable."],
     },
@@ -101,7 +112,7 @@ const CAPTEURS = [
       verre: ["non", "Le faisceau traverse le verre transparent : il n'est presque pas coupé, donc rien n'est détecté."],
       liquide: ["non", "Un faisceau ne sert pas à lire un niveau à travers un réservoir fermé."],
       granules: ["att", "Possible en travers de la trémie, mais il faut percer deux ouvertures et garder les lentilles propres."],
-      aimant: ["non", VERIN],
+      aimant: ["non", VERIN], verin_sans: ["non", VERIN], aimant_cache: ["att", CACHE_OPTIQUE],
       mousse: ["oui"], papier: ["oui"],
     },
     env: {
@@ -119,7 +130,7 @@ const CAPTEURS = [
       verre: ["att", "Le transparent coupe très peu le faisceau : il faut un modèle spécial pour objets transparents."],
       liquide: ["non", "On ne lit pas un niveau dans un réservoir fermé avec un faisceau et un réflecteur."],
       granules: ["att", "Possible en travers de la trémie, mais le réflecteur se salit vite."],
-      aimant: ["non", VERIN],
+      aimant: ["non", VERIN], verin_sans: ["non", VERIN], aimant_cache: ["att", CACHE_OPTIQUE],
       mousse: ["oui"], papier: ["oui"],
     },
     env: {
@@ -139,7 +150,7 @@ const CAPTEURS = [
       verre: ["att", "Le transparent renvoie très peu de lumière : détection peu fiable."],
       liquide: ["non", "Il ne voit pas à travers la paroi d'un réservoir."],
       granules: ["att", "Possible, mais la poussière des granules salit la lentille."],
-      aimant: ["non", VERIN],
+      aimant: ["non", VERIN], verin_sans: ["non", VERIN], aimant_cache: ["att", CACHE_OPTIQUE],
       mousse: ["oui"], papier: ["oui"],
     },
     facteur: { noir: [0.65, "un objet noir renvoie moins de lumière (environ 35 % de portée en moins)"] },
@@ -159,21 +170,21 @@ const CAPTEURS = [
     mat: {
       acier: ["oui"], alu: ["oui"], bois: ["oui"], carton: ["oui"], plastique: ["oui"], noir: ["oui"],
       verre: ["oui"], liquide: ["oui"], granules: ["oui"],
-      aimant: ["non", VERIN],
+      aimant: ["non", VERIN], verin_sans: ["non", VERIN], aimant_cache: ["att", CACHE_OPTIQUE],
       mousse: ["non", "La mousse et le tissu absorbent le son : l'écho ne revient jamais au capteur."],
       papier: ["att", "Une feuille mince renvoie un écho faible et instable."],
     },
     env: { vapeur: "La vapeur et la chaleur changent la vitesse du son : la mesure devient moins fiable." },
   },
   {
-    id: "reed", nom: "Magnétique reed", fiche: 7, min: 0, max: 10, prix: 1, magn: true,
+    id: "reed", nom: "Magnétique reed", sous: "lame souple · 2 fils", fiche: 7, min: 0, max: 10, prix: 1, magn: true,
     resume: "Deux lames souples se touchent quand l'aimant du piston passe. 2 fils, aucune alimentation propre, mais c'est un contact mécanique qui s'use.",
     usure: "Le reed est un contact mécanique (deux lames qui se touchent) : à cadence élevée, il s'use, rebondit et peut finir par coller. Le capteur à effet Hall, 100 % électronique, est fait pour ça.",
     mat: AIMANT_SEUL.mat, defautMat: AIMANT_SEUL.defautMat, bonus: AIMANT_SEUL.bonus,
     env: {},
   },
   {
-    id: "hall", nom: "Magnétique Hall", fiche: 7, min: 0, max: 10, prix: 1, magn: true,
+    id: "hall", nom: "Magnétique Hall", sous: "électronique · 3 fils", fiche: 7, min: 0, max: 10, prix: 1, magn: true,
     resume: "Une puce électronique (effet Hall) sent le champ de l'aimant. 3 fils PNP ou NPN, alimenté en 10-30 V, aucune usure et très rapide.",
     mat: AIMANT_SEUL.mat, defautMat: AIMANT_SEUL.defautMat, bonus: AIMANT_SEUL.bonus,
     env: {},
@@ -188,6 +199,8 @@ const CAPTEURS = [
       liquide: ["non", "Un liquide ne peut pas pousser le bras : il n'y a pas de contact solide pour activer l'interrupteur."],
       granules: ["non", "Des granules ne poussent pas le bras de façon fiable : le contact n'active pas l'interrupteur à coup sûr."],
       aimant: ["att", "Possible avec une came fixée sur la tige, mais on ajoute une pièce à l'extérieur. Le magnétique voit le piston directement."],
+      verin_sans: ["att", "Sans aimant dans le piston, c'est la seule solution du montage : une came fixée sur la tige vient pousser le bras. Mieux : commander un vérin à piston aimanté."],
+      aimant_cache: ["att", "La porte pousse le bras : ça fonctionne, mais un contact mécanique s'use et se contourne facilement. Le magnétique voit l'aimant sans contact."],
       mousse: ["att", "Trop mou : la mousse ou le tissu s'écrase contre le bras sans pousser assez fort pour activer l'interrupteur. Même une tige souple à ressort est peu fiable : un capteur sans contact est le bon choix.", "jaune"],
       papier: ["att", "Trop léger : au contact du bras, la feuille plie ou se déplace au lieu d'activer l'interrupteur. Même une tige souple à ressort est peu fiable : un capteur sans contact est le bon choix.", "jaune"],
     },
@@ -207,7 +220,7 @@ const CAPTEURS = [
       verre: ["att", "Le point laser traverse le transparent : mesure peu fiable."],
       liquide: ["att", "La surface de l'eau réfléchit le laser comme un miroir : mesure instable."],
       granules: ["oui"],
-      aimant: ["non", VERIN],
+      aimant: ["non", VERIN], verin_sans: ["non", VERIN], aimant_cache: ["att", CACHE_OPTIQUE],
       mousse: ["oui"], papier: ["oui"],
     },
     env: {
@@ -258,7 +271,7 @@ function evaluerUn(c, s) {
   if (m[0] !== "non") {
     const d = s.dist;
     if (c.id === "findecourse") {
-      if (s.mat === "aimant" && d > 3) non.push(VERIN + " Un fin de course aurait besoin d'une came fixée sur la tige, juste contre son levier.");
+      if ((s.mat === "aimant" || s.mat === "verin_sans") && d > 3) non.push(VERIN + " Un fin de course aurait besoin d'une came fixée sur la tige, juste contre son levier.");
       else if (d > c.max) non.push(`Trop loin : le bras le plus long (6 po, environ 15 cm) ou la tige à ressort ne peut pas entrer en contact avec un objet à ${fmtDist(d)} du boîtier. Sans contact, l'interrupteur ne s'active pas.`);
 
     } else if (d === 0) {
@@ -334,6 +347,9 @@ const MISSIONS = [
   { titre: "Ligne d'embouteillage", texte: "Des bouteilles de verre transparent passent à 15 cm du capteur. Il faut détecter chaque bouteille.", mat: "verre", dist: 150, env: "propre", besoin: "presence" },
   { titre: "Canettes d'aluminium", texte: "Des canettes d'aluminium brillantes défilent sur un convoyeur de 60 cm de large.", mat: "alu", dist: 600, env: "propre", besoin: "presence" },
   { titre: "Vérin pneumatique", texte: "On veut savoir si la tige d'un vérin est sortie, sans ajouter de pièce à l'extérieur de la tige. Le vérin a un piston aimanté.", mat: "aimant", dist: 0, env: "propre", besoin: "presence" },
+  { titre: "Le vérin piège", texte: "Un technicien a remplacé un vérin par un modèle moins cher, SANS piston aimanté. On veut quand même savoir quand la tige est sortie.", mat: "verin_sans", dist: 0, env: "propre", besoin: "presence" },
+  { titre: "Couvercle de machine", texte: "Un aimant est collé à l'intérieur du couvercle de plastique d'une machine. Quand le couvercle est fermé, l'aimant est à 3 mm du capteur. Le capteur ne doit pas réagir à une main ou à un outil.", mat: "aimant_cache", dist: 3, env: "propre", besoin: "presence" },
+  { titre: "Vérin au lave-auto", texte: "Le vérin à piston aimanté d'un lave-auto est arrosé d'eau savonneuse toute la journée. Il faut savoir quand la tige est sortie.", mat: "aimant", dist: 0, env: "huile", besoin: "presence" },
   { titre: "Presse à haute cadence", texte: "Le vérin à piston aimanté d'une presse fait 3 cycles par seconde, 24 h sur 24 : des millions de cycles par mois. Il faut savoir quand la tige est sortie, sans pièce ajoutée et sans changer le capteur tous les mois.", mat: "aimant", dist: 0, env: "propre", besoin: "rapide" },
   { titre: "Limite de sécurité", texte: "Un chariot d'acier ne doit jamais dépasser le bout de son rail. Si la limite est atteinte, la machine doit s'arrêter, même en cas de bris d'un fil.", mat: "acier", dist: 0, env: "propre", besoin: "securite" },
   { titre: "Contrôle de hauteur", texte: "Il faut vérifier la hauteur de pièces d'acier usinées à 0,1 mm près. Le capteur est placé à 15 cm au-dessus.", mat: "acier", dist: 150, env: "propre", besoin: "precise" },
