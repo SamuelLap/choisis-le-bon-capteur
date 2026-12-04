@@ -42,11 +42,11 @@ function rendreBranchGauche() {
   const zone = $("#br-sortie");
   if (def.type === "transistor") {
     zone.innerHTML = `<div class="chips" id="br-sorties"></div>
-      <p class="aide-p">PNP : la sortie <b>envoie du +24 V</b> quand le capteur détecte. NPN : la sortie <b>se relie au 0 V</b> quand le capteur détecte.</p>`;
+      <p class="aide-p">PNP : la sortie <b>envoie du +24 V</b> quand le capteur détecte. NPN : la sortie <b>se relie au 0 V</b> quand le capteur détecte.</p>${def.note ? `<p class="aide-p">${def.note}</p>` : ""}`;
     brChoix($("#br-sorties"), [{ id: "pnp", html: "Capteur PNP" }, { id: "npn", html: "Capteur NPN" }], br.sortie, id => { br.sortie = id; br.res = null; brTout(); });
   } else {
     zone.innerHTML = `<p class="aide-p">${def.type === "reed"
-      ? "Un capteur reed 2 fils est un simple <b>contact</b> qui se ferme près d'un aimant : pas de PNP ni de NPN. On le branche <b>en série</b> avec l'entrée."
+      ? "Un capteur reed 2 fils est un simple <b>contact</b> qui se ferme près d'un aimant : pas de PNP ni de NPN, et <b>pas d'alimentation propre</b>. On le branche <b>en série</b> avec l'entrée. (Le capteur à effet Hall, lui, a 3 fils et doit être alimenté.)"
       : "Un fin de course a des <b>contacts secs</b> : pas de PNP ni de NPN. On choisit le bon contact et on le place entre l'alimentation et l'entrée."}</p>`
       + (def.type === "contact" ? `<div class="contacts-expl">
         <div><span class="symb-g">${SYMBOLE.no}</span><b>NO = normalement ouvert</b> (bornes 13-14)<br>Au repos, le courant ne passe pas. Il se <b>ferme</b> quand le levier est poussé.</div>

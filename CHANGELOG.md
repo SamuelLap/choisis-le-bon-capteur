@@ -1,5 +1,12 @@
 # Historique des versions
 
+## 1.2 — 4 décembre 2026
+- Capteur magnétique séparé en deux : **reed** (lame souple, contact mécanique, 2 fils sans alimentation) et **effet Hall** (puce électronique, 3 fils PNP/NPN alimentés, sans usure).
+- Nouveau besoin « Cadence rapide » : le reed, le fin de course et l'ultrasonique y sont jugés moins bons.
+- Nouvelle mission « Presse à haute cadence ». Encadré « Reed ou Hall? » dans le verdict des capteurs magnétiques.
+- Branchement : deux nouvelles missions avec un capteur Hall (carte PNP et carte NPN).
+- Fiche 7 mise à jour avec un tableau comparatif reed / effet Hall.
+
 ## 1.1 — 25 novembre 2026
 - Numéro de version affiché au bas de la page.
 
