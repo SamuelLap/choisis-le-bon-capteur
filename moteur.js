@@ -26,6 +26,7 @@ const BESOINS = [
   { id: "mesure", label: "Mesurer une distance", emoji: "📏" },
   { id: "precise", label: "Mesurer au 0,1 mm", emoji: "🎯" },
   { id: "securite", label: "Limite de sécurité", emoji: "🛑" },
+  { id: "rapide", label: "Cadence rapide", emoji: "⚡" },
 ];
 
 const MATERIAUX = [
@@ -45,6 +46,16 @@ const MATERIAUX = [
 
 const NON_METAL = "Le champ électromagnétique réagit seulement aux métaux : ce matériau est invisible pour lui.";
 const VERIN = "Le piston est caché dans le tube du vérin : ce capteur ne peut pas voir sa position.";
+
+// Les deux capteurs magnétiques (fiche 7) détectent la même chose : seul un aimant les active.
+const AIMANT_SEUL = {
+  mat: {
+    aimant: ["oui"],
+    acier: ["non", "Il réagit seulement à un aimant : une pièce d'acier ordinaire ne suffit pas."],
+  },
+  defautMat: "Il réagit seulement à un aimant : ce matériau ne crée aucun champ magnétique.",
+  bonus: { aimant: [-1, "il détecte le piston à travers le tube, sans pièce ajoutée"] },
+};
 
 const CAPTEURS = [
   {
@@ -143,6 +154,7 @@ const CAPTEURS = [
     resume: "Écho sonore : couleur et transparence sans importance. Mesure possible.",
     mesure: "oui", precise: ["att", "L'ultrasonique mesure, mais il est moins précis qu'un laser : il n'atteindra pas 0,1 mm de façon fiable."],
     lent: "plus lent qu'un capteur photoélectrique ou inductif",
+    usure: "Chaque mesure attend le retour de l'écho (quelques millisecondes) : à cadence élevée, il risque de manquer des pièces.",
     surdim: "plus cher ($$$) qu'un simple capteur tout ou rien, pour seulement répondre OUI/NON",
     mat: {
       acier: ["oui"], alu: ["oui"], bois: ["oui"], carton: ["oui"], plastique: ["oui"], noir: ["oui"],
@@ -154,18 +166,21 @@ const CAPTEURS = [
     env: { vapeur: "La vapeur et la chaleur changent la vitesse du son : la mesure devient moins fiable." },
   },
   {
-    id: "magnetique", nom: "Magnétique", fiche: 7, min: 0, max: 10, prix: 1,
-    resume: "Détecte un aimant, comme le piston d'un vérin.",
-    mat: {
-      aimant: ["oui"],
-      acier: ["non", "Il réagit seulement à un aimant : une pièce d'acier ordinaire ne suffit pas."],
-    },
-    defautMat: "Il réagit seulement à un aimant : ce matériau ne crée aucun champ magnétique.",
-    bonus: { aimant: [-1, "il détecte le piston à travers le tube, sans pièce ajoutée"] },
+    id: "reed", nom: "Magnétique reed", fiche: 7, min: 0, max: 10, prix: 1, magn: true,
+    resume: "Deux lames souples se touchent quand l'aimant du piston passe. 2 fils, aucune alimentation propre, mais c'est un contact mécanique qui s'use.",
+    usure: "Le reed est un contact mécanique (deux lames qui se touchent) : à cadence élevée, il s'use, rebondit et peut finir par coller. Le capteur à effet Hall, 100 % électronique, est fait pour ça.",
+    mat: AIMANT_SEUL.mat, defautMat: AIMANT_SEUL.defautMat, bonus: AIMANT_SEUL.bonus,
+    env: {},
+  },
+  {
+    id: "hall", nom: "Magnétique Hall", fiche: 7, min: 0, max: 10, prix: 1, magn: true,
+    resume: "Une puce électronique (effet Hall) sent le champ de l'aimant. 3 fils PNP ou NPN, alimenté en 10-30 V, aucune usure et très rapide.",
+    mat: AIMANT_SEUL.mat, defautMat: AIMANT_SEUL.defautMat, bonus: AIMANT_SEUL.bonus,
     env: {},
   },
   {
     id: "findecourse", nom: "Fin de course", fiche: 8, min: 0, max: 150, prix: 1, contact: true,
+    usure: "Le bras et le contact bougent à chaque pièce : à cadence élevée, ils s'usent vite. Un capteur sans contact durera beaucoup plus longtemps.",
     resume: "L'interrupteur est dans le boîtier. Il s'active quand l'objet entre en contact avec son bras (jusqu'à 6 po) ou sa tige à ressort.",
     mat: {
       acier: ["oui"], alu: ["oui"], bois: ["oui"], carton: ["oui"], plastique: ["oui"], noir: ["oui"],
@@ -230,6 +245,8 @@ function evaluerUn(c, s) {
     else { att.push("Il détecte, mais pour une limite de sécurité on garde un contact mécanique à ouverture positive : même si un fil se coupe ou si le capteur brise, la machine s'arrête."); score += POIDS.besoin; }
   }
 
+  if (s.besoin === "rapide" && c.usure) { att.push(c.usure); score += POIDS.besoin; }
+
   // 2. Matériau
   const m = c.mat[s.mat] || ["non", c.defautMat || "Ce matériau n'est pas détecté."];
   if (m[0] === "non") non.push(m[1]);
@@ -245,7 +262,7 @@ function evaluerUn(c, s) {
       else if (d > c.max) non.push(`Trop loin : le bras le plus long (6 po, environ 15 cm) ou la tige à ressort ne peut pas entrer en contact avec un objet à ${fmtDist(d)} du boîtier. Sans contact, l'interrupteur ne s'active pas.`);
 
     } else if (d === 0) {
-      if (c.id === "magnetique") { /* monté directement sur le vérin : OK */ }
+      if (c.magn) { /* monté directement sur le vérin : OK */ }
       else if (c.id === "inductif" || c.id === "capacitif") {
         att.push("Il détecte, mais l'objet vient frapper la face du capteur : risque de bris. On laisse toujours un petit jeu de 1 à 2 mm.");
         score += POIDS.dist;
@@ -283,7 +300,7 @@ function evaluerUn(c, s) {
   score += c.prix * POIDS.prix;
   if (c.extra) { score += c.extra[0]; notes.push(c.extra[1]); }
   if (c.lent) { score += POIDS.lent; notes.push(c.lent); }
-  if (c.surdim && s.besoin === "presence") { score += POIDS.surdim; notes.push(c.surdim); }
+  if (c.surdim && (s.besoin === "presence" || s.besoin === "rapide")) { score += POIDS.surdim; notes.push(c.surdim); }
 
   return { capteur: c, non, att, notes, score, marche: non.length === 0, jamaisVert };
 }
@@ -317,6 +334,7 @@ const MISSIONS = [
   { titre: "Ligne d'embouteillage", texte: "Des bouteilles de verre transparent passent à 15 cm du capteur. Il faut détecter chaque bouteille.", mat: "verre", dist: 150, env: "propre", besoin: "presence" },
   { titre: "Canettes d'aluminium", texte: "Des canettes d'aluminium brillantes défilent sur un convoyeur de 60 cm de large.", mat: "alu", dist: 600, env: "propre", besoin: "presence" },
   { titre: "Vérin pneumatique", texte: "On veut savoir si la tige d'un vérin est sortie, sans ajouter de pièce à l'extérieur de la tige. Le vérin a un piston aimanté.", mat: "aimant", dist: 0, env: "propre", besoin: "presence" },
+  { titre: "Presse à haute cadence", texte: "Le vérin à piston aimanté d'une presse fait 3 cycles par seconde, 24 h sur 24 : des millions de cycles par mois. Il faut savoir quand la tige est sortie, sans pièce ajoutée et sans changer le capteur tous les mois.", mat: "aimant", dist: 0, env: "propre", besoin: "rapide" },
   { titre: "Limite de sécurité", texte: "Un chariot d'acier ne doit jamais dépasser le bout de son rail. Si la limite est atteinte, la machine doit s'arrêter, même en cas de bris d'un fil.", mat: "acier", dist: 0, env: "propre", besoin: "securite" },
   { titre: "Contrôle de hauteur", texte: "Il faut vérifier la hauteur de pièces d'acier usinées à 0,1 mm près. Le capteur est placé à 15 cm au-dessus.", mat: "acier", dist: 150, env: "propre", besoin: "precise" },
   { titre: "Niveau d'une cuve", texte: "On veut connaître en continu la hauteur de l'eau dans une cuve ouverte. Le capteur est à 1,5 m au-dessus du fond.", mat: "liquide", dist: 1500, env: "propre", besoin: "mesure" },

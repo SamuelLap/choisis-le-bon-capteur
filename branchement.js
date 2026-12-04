@@ -22,7 +22,9 @@ const FILS = {
   diffus:    { type: "transistor", groupes: [{ nom: "Photo. diffus (3 fils)", fils: [fil("brun", "plus"), fil("bleu", "moins"), fil("noir", "tor")] }] },
   ultrason:  { type: "transistor", groupes: [{ nom: "Ultrasonique (4 fils)", fils: [fil("brun", "plus"), fil("bleu", "moins"), fil("noir", "tor"), fil("blanc", "ana")] }] },
   laser:     { type: "transistor", groupes: [{ nom: "Laser de distance (4 fils)", fils: [fil("brun", "plus"), fil("bleu", "moins"), fil("noir", "tor"), fil("blanc", "ana")] }] },
-  magnetique:{ type: "reed", groupes: [{ nom: "Capteur reed (2 fils)", fils: [fil("brun", "rplus"), fil("bleu", "rmoins")] }] },
+  reed:      { type: "reed", groupes: [{ nom: "Capteur reed (2 fils)", fils: [fil("brun", "rplus"), fil("bleu", "rmoins")] }] },
+  hall:      { type: "transistor", hall: true, groupes: [{ nom: "Capteur à effet Hall (3 fils)", fils: [fil("brun", "plus"), fil("bleu", "moins"), fil("noir", "tor")] }],
+    note: "Contrairement au reed, le capteur à effet Hall est <b>électronique</b> : il doit être <b>alimenté</b> (brun au +24 V, bleu au 0 V) et sa sortie (noir) est PNP ou NPN, comme un inductif." },
   findecourse:{ type: "contact", groupes: [
     { nom: "Contact NO (13-14)", symbole: "no", aide: "Normalement <b>ouvert</b> : il se <b>FERME</b> quand le levier est poussé.",
       fils: [fil("gris", "c13", "c13", "Borne 13"), fil("gris", "c14", "c14", "Borne 14")] },
@@ -70,7 +72,9 @@ function evaluerBranchement(m, choix) {
 
   if (def.type === "transistor") {
     if (has("e_plus")) alim(T("e_plus"), T("e_moins"), "Émetteur");
-    alim(T("plus"), T("moins"), has("e_plus") ? "Récepteur" : "Capteur");
+    const alimOk = alim(T("plus"), T("moins"), has("e_plus") ? "Récepteur" : "Capteur");
+    if (def.hall && alimOk) bien.push("Le capteur Hall est alimenté (brun au +24 V, bleu au 0 V) : sa puce électronique peut fonctionner. Un reed, lui, n'aurait pas besoin d'alimentation.");
+    if (def.hall && (T("plus") === "i0" || T("moins") === "i0")) non.push("Un capteur Hall n'est pas un reed : il ne se branche pas en série avec l'entrée. Il lui faut une alimentation (brun et bleu) et sa sortie (noir) va sur I0.0.");
 
     // Type de sortie
     if (!choix.sortie) non.push("Choisis le type de sortie du capteur (PNP ou NPN).");
@@ -127,7 +131,7 @@ function evaluerBranchement(m, choix) {
     else if (tb === tl) non.push("Les deux fils sont sur la même borne : le contact ne relie rien.");
     else if (s.includes("i0") && s.includes(actif)) {
       const bonnePol = m.carte === "pnp" ? tb === "p24" : tl === "0v";
-      if (bonnePol) bien.push(`Le reed est en série entre le ${NOM_BORNE[actif]} et I0.0 : quand l'aimant du piston passe, le contact se ferme et l'entrée s'active.`);
+      if (bonnePol) bien.push(`Le reed est en série entre le ${NOM_BORNE[actif]} et I0.0 : quand l'aimant du piston passe, le contact se ferme et l'entrée s'active. Pas besoin d'alimentation propre : le reed laisse simplement passer le courant de l'entrée.`);
       else att.push("Le contact fonctionne, mais la DEL du reed est polarisée : elle restera éteinte. Le brun va du côté positif (+).");
     } else if (s.includes("i0") && s.includes(commun)) non.push(MSG_COMMUN);
     else non.push("Le reed doit être placé en série entre l'alimentation et l'entrée I0.0.");
@@ -229,8 +233,10 @@ const MISSIONS_BR = [
   { titre: "Boîtes sur convoyeur", capteur: "diffus", carte: "npn", logique: "presence", texte: "Le convoyeur est commandé par un automate avec des entrées NPN (commun au +24 V). Branche le photoélectrique diffus." },
   { titre: "Palettes au quai", capteur: "reflex", carte: "pnp", logique: "presence", texte: "Un réflex détecte les palettes. L'automate a des entrées PNP (commun au 0 V)." },
   { titre: "Sacs de farine", capteur: "barrage", carte: "pnp", logique: "presence", texte: "Branche l'émetteur ET le récepteur du barrage. Carte d'entrées PNP (commun au 0 V)." },
-  { titre: "Vérin sorti", capteur: "magnetique", carte: "pnp", logique: "presence", texte: "Un capteur reed 2 fils est glissé dans la rainure d'un vérin. La carte d'entrées est PNP (commun au 0 V) : I0.0 doit s'allumer quand le piston est devant le capteur." },
-  { titre: "Vérin sur vieille machine", capteur: "magnetique", carte: "npn", logique: "presence", texte: "Un capteur reed 2 fils est glissé dans la rainure d'un vérin. Cette vieille machine a une carte d'entrées NPN (commun au +24 V) : I0.0 doit s'allumer quand le piston est devant le capteur." },
+  { titre: "Vérin sorti", capteur: "reed", carte: "pnp", logique: "presence", texte: "Un capteur reed 2 fils est glissé dans la rainure d'un vérin. La carte d'entrées est PNP (commun au 0 V) : I0.0 doit s'allumer quand le piston est devant le capteur." },
+  { titre: "Vérin sur vieille machine", capteur: "reed", carte: "npn", logique: "presence", texte: "Un capteur reed 2 fils est glissé dans la rainure d'un vérin. Cette vieille machine a une carte d'entrées NPN (commun au +24 V) : I0.0 doit s'allumer quand le piston est devant le capteur." },
+  { titre: "Presse à haute cadence", capteur: "hall", carte: "pnp", logique: "presence", texte: "Le vérin de la presse fait des millions de cycles : on remplace le reed par un capteur à effet Hall 3 fils. La carte d'entrées est PNP (commun au 0 V) : I0.0 doit s'allumer quand le piston est devant le capteur." },
+  { titre: "Hall sur vieille machine", capteur: "hall", carte: "npn", logique: "presence", texte: "Un capteur à effet Hall 3 fils est glissé dans la rainure d'un vérin rapide. La machine a une carte d'entrées NPN (commun au +24 V). Quel modèle faut-il, et comment le brancher?" },
   { titre: "Niveau de la cuve", capteur: "ultrason", carte: "pnp", logique: "mesure", texte: "L'ultrasonique doit donner la hauteur de l'eau en continu à l'automate (carte PNP, commun au 0 V)." },
   { titre: "Contrôle de hauteur", capteur: "laser", carte: "pnp", logique: "mesure", texte: "Le laser doit envoyer la hauteur exacte de la pièce à l'automate (carte PNP, commun au 0 V)." },
   { titre: "Chariot en position", capteur: "findecourse", carte: "pnp", logique: "presence", texte: "Un fin de course détecte l'arrivée d'un chariot : le chariot pousse le levier quand il arrive en position. I0.0 doit s'allumer à son arrivée. Carte PNP (commun au 0 V)." },

@@ -284,7 +284,7 @@ footer .version{margin-top:6px;font-size:12px;opacity:.75}
     <div class="resultat vide" id="resultat" aria-live="polite">Fais tes choix, puis appuie sur <b>Tester la détection</b>.</div>
   </section>
 </main>
-<footer>Données tirées des fiches 1 à 9 des capteurs industriels. Les portées sont des valeurs typiques : vérifie toujours la fiche technique du fabricant.<div class="version">Version <span id="num-version">1.1</span> · 25 novembre 2026</div></footer>
+<footer>Données tirées des fiches 1 à 9 des capteurs industriels. Les portées sont des valeurs typiques : vérifie toujours la fiche technique du fabricant.<div class="version">Version <span id="num-version">1.2</span> · 4 décembre 2026</div></footer>
 
 <div class="voile" id="voile" role="dialog" aria-modal="true">
   <div class="fenetre"><button class="fermer" id="fermer">✕ Fermer</button><div id="contenu-voile"></div></div>
@@ -342,10 +342,11 @@ function finCourse(ledOn, appuye) {
   </g>
   ${led(-68, -12, ledOn, false)}`;
 }
-function magnetique(ledOn, blink) {
+function magnetique(ledOn, blink, hall) {
   return `<path d="M-42 0 C-60 0 -64 12 -82 14" stroke="#1b1b1b" stroke-width="5" fill="none"/>
   <rect x="-44" y="-9" width="44" height="18" rx="4" fill="#202428" stroke="#000"/>
-  <rect x="-6" y="-9" width="6" height="18" fill="#444"/>${led(-32, -12, ledOn, blink)}`;
+  <rect x="-6" y="-9" width="6" height="18" fill="#444"/>${led(-32, -12, ledOn, blink)}
+  <text x="-24" y="4" fill="#cfd8e2" font-size="9" font-weight="700" text-anchor="middle" font-family="Arial, sans-serif">${hall ? "HALL" : "REED"}</text>`;
 }
 
 function dessinCapteur(id, ledOn, blink, appuye) {
@@ -353,7 +354,7 @@ function dessinCapteur(id, ledOn, blink, appuye) {
     case "inductif": return cyl("#2d6fd6", ledOn, blink);
     case "capacitif": return cyl("#1c3d6e", ledOn, blink);
     case "ultrason": return cyl("#8c949c", ledOn, blink);
-    case "magnetique": return magnetique(ledOn, blink);
+    case "reed": case "hall": return magnetique(ledOn, blink, id === "hall");
     case "findecourse": return finCourse(ledOn, appuye);
     case "laser": return boite(ledOn, blink, "#3b0a0a", "#2a3644");
     default: return boite(ledOn, blink);
@@ -363,8 +364,8 @@ function dessinCapteur(id, ledOn, blink, appuye) {
 function icone(id) {
   if (id === "barrage") return `<svg viewBox="0 0 150 70">${DEFS}<g transform="translate(58,30) scale(.62)">${boite(false)}</g><line x1="62" y1="30" x2="92" y2="30" stroke="#e53935" stroke-width="3" stroke-dasharray="5 4"/><g transform="translate(96,30) scale(-.62,.62)">${boite(false)}</g></svg>`;
   if (id === "reflex") return `<svg viewBox="0 0 150 70">${DEFS}<g transform="translate(62,30) scale(.62)">${boite(false)}</g><line x1="66" y1="27" x2="104" y2="27" stroke="#e53935" stroke-width="2.5"/><line x1="104" y1="33" x2="66" y2="33" stroke="#e53935" stroke-width="2.5" stroke-dasharray="4 3"/><g transform="translate(114,30) scale(.62)">${reflecteur()}</g></svg>`;
-  const tx = { findecourse: 108, magnetique: 108, diffus: 104, laser: 104 }[id] || 118;
-  const sc = id === "magnetique" ? 1 : .62;
+  const tx = { findecourse: 108, reed: 108, hall: 108, diffus: 104, laser: 104 }[id] || 118;
+  const sc = id === "reed" || id === "hall" ? 1 : .62;
   let extra = "";
   if (id === "diffus") extra = `<line x1="108" y1="28" x2="140" y2="28" stroke="#e53935" stroke-width="2.5"/><line x1="140" y1="33" x2="108" y2="33" stroke="#e53935" stroke-width="2.5" stroke-dasharray="4 3"/>`;
   if (id === "laser") extra = `<line x1="108" y1="30" x2="142" y2="30" stroke="#ff2a2a" stroke-width="1.5"/><circle cx="142" cy="30" r="3" fill="#ff2a2a"/>`;
@@ -442,7 +443,7 @@ function scene(verdict) {
       if (actif) g += `<g class="apparait"><circle cx="${bord - 4}" cy="${py + 10}" r="16" fill="none" stroke="#ffd27a" stroke-width="3"/><text x="${bord - 4}" y="${py + 44}" fill="#ffd27a" font-size="13" font-weight="700" text-anchor="middle">CONTACT</text></g>`;
       g += cote(px, bord);
     } else {
-      const portee = id === "magnetique" ? 26 : 40;
+      const portee = id === "reed" || id === "hall" ? 26 : 40;
       for (let i = 1; i <= 3; i++) { const x = FACE + 6 + i * (portee / 3); const h = 6 + i * 7; g += `<path class="${verdict ? "onde" : ""}" style="animation-delay:${i * .2}s" d="M${x} ${Y - h} Q${x + 10} ${Y} ${x} ${Y + h}" stroke="${actif ? coul : "#6fb7ff"}" stroke-width="2.5" fill="none" opacity="${verdict ? 1 : .5}"/>`; }
       g += `<g transform="translate(${FACE},${Y})">${dessinCapteur(id, actif, blink)}</g>`;
       g += cote(FACE, bord);
@@ -538,7 +539,7 @@ function tester() {
     h += `<h3>✅ Bon choix!</h3><div class="sous">Le capteur ${c.nom.toLowerCase()} détecte bien dans cette situation.</div>`;
     h += `<div>${c.resume}</div>`;
     if (r.att.length) h += `<div class="sous" style="margin-top:8px">À surveiller :</div><ul>${r.att.map(a => `<li>${a}</li>`).join("")}</ul>`;
-    if (r.moinsCher) h += `<div class="moins-cher">💲 <b>Bon choix, mais il existe moins cher :</b> ${r.moinsCher.map(b => `<b>${b.capteur.nom}</b> (${"$".repeat(b.capteur.prix)})`).join(" ou ")}, au lieu de ${"$".repeat(c.prix)}. ${c.surdim && etat.besoin === "presence" ? capFirst(c.surdim) + "." : ""}</div>`;
+    if (r.moinsCher) h += `<div class="moins-cher">💲 <b>Bon choix, mais il existe moins cher :</b> ${r.moinsCher.map(b => `<b>${b.capteur.nom}</b> (${"$".repeat(b.capteur.prix)})`).join(" ou ")}, au lieu de ${"$".repeat(c.prix)}. ${c.surdim && (etat.besoin === "presence" || etat.besoin === "rapide") ? capFirst(c.surdim) + "." : ""}</div>`;
     else if (autres.length) h += `<div style="margin-top:8px">Autre bon choix possible : ${autres.map(b => `<b>${b.capteur.nom}</b>`).join(", ")}.</div>`;
   } else if (v === "jaune") {
     h += `<h3>⚠️ Ça fonctionne, mais ce n'est pas optimal</h3><div class="sous">Pourquoi ce n'est pas le meilleur choix :</div>`;
@@ -553,10 +554,11 @@ function tester() {
       ? `<div class="reco cache" id="reco">💡 <b>Ce qui fonctionnerait :</b> ${nomsBest}. ${meilleurs.map(b => b.capteur.resume).join(" ")}</div>`
       : `<div class="reco cache" id="reco">💡 Aucun capteur du montage ne fonctionne dans cette situation. Essaie de changer la distance ou l'emplacement.</div>`;
   }
+  if (c.magn && v !== "rouge") h += `<div class="moins-cher">🧲 <b>Reed ou Hall?</b> Les deux détectent l'aimant du piston. Le <b>reed</b> est un contact mécanique à 2 fils, sans alimentation propre, mais il s'use à haute cadence. Le <b>Hall</b> est une puce électronique à 3 fils (PNP ou NPN), alimentée en 10-30 V, sans usure et très rapide.</div>`;
   h += `<div class="actions">`;
   if (v !== "vert") h += `<button class="btn" id="b-reco">💡 Voir la recommandation</button>`;
   h += `<button class="btn" data-fiche="${c.fiche}">📄 Fiche ${c.fiche} : ${c.nom}</button>`;
-  h += `<button class="btn" id="b-comp">📊 Comparer les 9 capteurs</button>`;
+  h += `<button class="btn" id="b-comp">📊 Comparer les capteurs</button>`;
   if (v !== "rouge") h += `<button class="btn" id="b-brancher">🔌 Brancher ce capteur</button>`;
   if (etat.mode === "missions") h += `<button class="btn plein" id="b-suiv">${mis.i + 1 < mis.ordre.length ? "Mission suivante →" : "Voir mon bilan →"}</button>`;
   h += `</div><div class="compare cache" id="comp"><table>${res.map(x => `<tr><td style="white-space:nowrap"><span class="dot ${x.verdict}"></span><b>${x.capteur.nom}</b></td><td>${x.verdict === "rouge" ? x.non[0] : (x.att[0] || (x.verdict === "vert" ? "Bon choix." : capFirst(x.notes[x.notes.length - 1] || "") + "."))}</td></tr>`).join("")}</table></div>`;
@@ -567,7 +569,7 @@ function tester() {
   $("#b-comp").onclick = () => $("#comp").classList.toggle("cache");
   const bb = $("#b-brancher");
   if (bb) bb.onclick = () => {
-    br.m = { capteur: c.id, carte: "pnp", logique: { presence: "presence", mesure: "mesure", precise: "mesure", securite: "securite" }[etat.besoin] };
+    br.m = { capteur: c.id, carte: "pnp", logique: { presence: "presence", rapide: "presence", mesure: "mesure", precise: "mesure", securite: "securite" }[etat.besoin] };
     mode("branch", true); window.scrollTo({ top: 0, behavior: "smooth" });
   };
   box.querySelectorAll("[data-fiche]").forEach(b => b.onclick = () => ouvrirFiche(+b.dataset.fiche));
@@ -644,11 +646,11 @@ function mode(m, garder) {
 function srcFiche(n) { return (window.FICHES_DATA && window.FICHES_DATA[n]) || `fiches/fiche${n}.jpg`; }
 function ouvrirFiche(n) {
   const c = CAPTEURS.find(x => x.fiche === n);
-  $("#contenu-voile").innerHTML = `<img src="${srcFiche(n)}" alt="Fiche ${n} : ${c.nom}">`;
+  $("#contenu-voile").innerHTML = `<img src="${srcFiche(n)}" alt="Fiche ${n} : ${c.magn ? "Magnétique (reed et Hall)" : c.nom}">`;
   $("#voile").classList.add("ouvert");
 }
 function ouvrirGalerie() {
-  $("#contenu-voile").innerHTML = `<h2 style="color:var(--navy);margin:6px 4px">Les 9 fiches de capteurs</h2><div class="galerie">${CAPTEURS.map(c => `<button data-f="${c.fiche}"><img src="${srcFiche(c.fiche)}" alt="">Fiche ${c.fiche} · ${c.nom}</button>`).join("")}</div>`;
+  $("#contenu-voile").innerHTML = `<h2 style="color:var(--navy);margin:6px 4px">Les 9 fiches de capteurs</h2><div class="galerie">${CAPTEURS.filter((c, i) => CAPTEURS.findIndex(x => x.fiche === c.fiche) === i).map(c => `<button data-f="${c.fiche}"><img src="${srcFiche(c.fiche)}" alt="">Fiche ${c.fiche} · ${c.magn ? "Magnétique (reed et Hall)" : c.nom}</button>`).join("")}</div>`;
   $("#contenu-voile").querySelectorAll("[data-f]").forEach(b => b.onclick = () => ouvrirFiche(+b.dataset.f));
   $("#voile").classList.add("ouvert");
 }
